@@ -38,19 +38,26 @@ export async function loadAnnouncements() {
 
         if (error) {
             console.error("Error fetching announcements:", error);
+            if (!cached || cached.length === 0) {
+                announcementsContent.innerHTML = "<p class='loading-message'>目前無法載入公告，請稍後再試。</p>";
+            }
             return;
         }
 
-        if (data && data.length > 0) {
-            announcements = data;
-            saveAnnouncementsData(announcements, lastViewedAnnouncements);
+        // 以雲端為準（公告被下架時也要清掉本機快取）
+        announcements = Array.isArray(data) ? data : [];
+        saveAnnouncementsData(announcements, lastViewedAnnouncements);
+        if (announcements.length > 0) {
             renderAnnouncements(announcements);
-            updateAnnouncementsBadge();
-        } else if (!cached) {
+        } else {
             announcementsContent.innerHTML = "<p class='loading-message'>目前沒有任何公告。</p>";
         }
+        updateAnnouncementsBadge();
     } catch (error) {
         console.error("Supabase connection error:", error);
+        if (!cached || cached.length === 0) {
+            announcementsContent.innerHTML = "<p class='loading-message'>目前無法載入公告，請稍後再試。</p>";
+        }
     }
 }
 
@@ -101,17 +108,4 @@ export function initializeAnnouncements() {
     });
 
     loadAnnouncements();
-}
-
-// Inject mock announcements for testing
-export function injectMockAnnouncements() {
-    announcements = [{
-        id: 'mock-1',
-        title: '測試公告',
-        content: '這是一則測試公告，用來確認功能是否正常運作。',
-        type: 'important',
-        published_at: new Date().toISOString()
-    }];
-    renderAnnouncements(announcements);
-    updateAnnouncementsBadge();
 }

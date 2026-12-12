@@ -1,0 +1,397 @@
+/* ==================================================
+   新功能與原本行內樣式（index.html 的 style="..." 已移到這裡）
+================================================== */
+
+/* ---------- App 內建對話框（取代 alert / confirm） ---------- */
+
+.modal-overlay.app-dialog {
+    z-index: 2500; /* 高於詳細資訊(1500)與菜單(2000)，低於 toast(3000) */
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.app-dialog-sheet {
+    max-width: 420px;
+    border-radius: 18px;
+}
+
+.app-dialog-sheet .modal-header {
+    padding: 20px 20px 0;
+}
+
+.app-dialog-message {
+    margin: 0;
+    padding: 12px 20px 0;
+    color: #444;
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.app-dialog-actions {
+    padding: 0 20px 20px;
+}
+
+.app-dialog-actions .form-submit-button {
+    flex: 1;
+    width: auto;
+    margin-top: 0;
+}
+
+.form-submit-button.is-danger {
+    background: #c0392b;
+    color: white;
+}
+
+/* ---------- 共用小元件 ---------- */
+
+.form-hint {
+    display: block;
+    margin: 4px 0 0;
+    color: #777;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.profile-form-actions {
+    margin-top: 20px;
+}
+
+.is-clickable {
+    cursor: pointer;
+}
+
+.is-clickable:focus-visible {
+    outline: 2px solid #202020;
+    outline-offset: 2px;
+}
+
+.info-item-button {
+    width: 100%;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.order-empty {
+    padding: 24px 0;
+    color: #888;
+    text-align: center;
+}
+
+.pending-sync-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(32, 32, 32, 0.75);
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.toast-success {
+    background: #1f5f2c;
+}
+
+.toast-error {
+    background: #8f2a20;
+}
+
+/* ---------- 群組清單：標籤與區段 ---------- */
+
+.group-section-title {
+    margin: 14px 2px 8px;
+    color: #888;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.group-section-title:first-child {
+    margin-top: 0;
+}
+
+.group-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.group-badge-public   { background: #e6f1ff; color: #1d5fa8; }
+.group-badge-shared   { background: #fff2dc; color: #a35b00; }
+.group-badge-private  { background: #efefec; color: #555; }
+.group-badge-readonly { background: #f3e8ff; color: #6b3fa0; }
+.group-badge-joined   { background: #e4f5e7; color: #287333; }
+
+/* ---------- 加入共享群組 ---------- */
+
+.join-group-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 16px 0;
+    border-top: 1px solid #eee;
+}
+
+.join-invite-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 2px solid #ddd;
+    border-radius: 10px;
+    background: white;
+    color: #202020;
+    font-family: ui-monospace, monospace;
+    font-size: 18px;
+    letter-spacing: 4px;
+    text-align: center;
+    text-transform: uppercase;
+    transition: border-color 0.2s;
+}
+
+.join-invite-input:focus {
+    border-color: #202020;
+    outline: none;
+}
+
+.join-group-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.join-group-submit,
+.join-group-cancel {
+    padding: 14px 0;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+}
+
+.join-group-submit {
+    flex: 2;
+    background: #202020;
+    color: white;
+}
+
+.join-group-submit:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.join-group-cancel {
+    flex: 1;
+    background: #eee;
+    color: #666;
+}
+
+/* ---------- 邀請碼 ---------- */
+
+.invite-code-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.invite-code-display {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background: #f0f0f0;
+    font-family: ui-monospace, monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-align: center;
+}
+
+.group-copy-btn {
+    padding: 10px 16px;
+    border: 1px solid #d97706;
+    border-radius: 8px;
+    background: rgba(255, 165, 0, 0.15);
+    color: #b45309;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* ---------- 營業時間：範本、複製 ---------- */
+
+.hours-day-row {
+    grid-template-columns: 42px 78px 1fr 34px;
+}
+
+.hours-copy-button {
+    grid-column: 4; /* 公休時中間的時間欄會隱藏，固定在最後一欄 */
+    width: 34px;
+    height: 34px;
+    border: 1px solid #deded9;
+    border-radius: 8px;
+    background: white;
+    color: #666;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.hours-copy-button:hover {
+    border-color: #202020;
+    color: #202020;
+}
+
+/* quickHoursDays 現在包含「範本列」與「星期勾選」兩部分 */
+.hours-day-picker {
+    display: block;
+}
+
+.hours-day-checks {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.hours-day-checks label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 40px;
+    min-width: 0;
+    border: 1px solid #deded9;
+    border-radius: 10px;
+    background: white;
+    color: #555;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.hours-day-checks input {
+    margin: 0;
+}
+
+.hours-preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+
+.hours-quick-apply > .hours-preset-row {
+    margin-top: 10px;
+}
+
+.hours-chip {
+    padding: 6px 12px;
+    border: 1px solid #deded9;
+    border-radius: 999px;
+    background: white;
+    color: #444;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.hours-chip:hover,
+.hours-chip:focus-visible {
+    border-color: #202020;
+    color: #202020;
+}
+
+/* 手機：星期 / 營業切換 / 複製在第一行，時間欄位放第二行 */
+@media (max-width: 520px) {
+    .hours-day-row {
+        grid-template-columns: 52px auto 1fr 34px;
+        row-gap: 6px;
+    }
+
+    .hours-day-name {
+        white-space: nowrap;
+    }
+
+    .hours-copy-button {
+        grid-row: 1;
+        justify-self: end;
+    }
+
+    .hours-time-fields {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
+/* ---------- 深色模式 ---------- */
+
+[data-theme="dark"] .app-dialog-message,
+[data-theme="dark"] .form-hint {
+    color: var(--dark-secondary);
+}
+
+[data-theme="dark"] .join-group-container {
+    border-top-color: var(--dark-border);
+}
+
+[data-theme="dark"] .join-invite-input,
+[data-theme="dark"] .invite-code-display {
+    border-color: var(--dark-border);
+    background: var(--dark-elevated);
+    color: var(--dark-text);
+}
+
+[data-theme="dark"] .join-invite-input:focus {
+    border-color: var(--dark-secondary);
+}
+
+[data-theme="dark"] .join-group-submit {
+    background: var(--dark-text);
+    color: var(--dark-bg);
+}
+
+[data-theme="dark"] .join-group-cancel {
+    background: var(--dark-elevated);
+    color: var(--dark-secondary);
+}
+
+[data-theme="dark"] .group-copy-btn {
+    color: #f5a623;
+}
+
+[data-theme="dark"] .hours-copy-button,
+[data-theme="dark"] .hours-chip,
+[data-theme="dark"] .hours-day-checks label {
+    border-color: var(--dark-border);
+    background: var(--dark-elevated);
+    color: var(--dark-secondary);
+}
+
+[data-theme="dark"] .group-section-title,
+[data-theme="dark"] .order-empty {
+    color: var(--dark-muted);
+}
+
+[data-theme="dark"] .group-badge-public   { background: #1c2d44; color: #8cbcf5; }
+[data-theme="dark"] .group-badge-shared   { background: #3d2c10; color: #f5b75c; }
+[data-theme="dark"] .group-badge-private  { background: #34342f; color: #c4c4bc; }
+[data-theme="dark"] .group-badge-readonly { background: #2f2440; color: #c9a7f0; }
+[data-theme="dark"] .group-badge-joined   { background: #1d3522; color: #8fd19b; }
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-overlay.app-dialog,
+    .app-dialog-sheet {
+        animation: none !important;
+    }
+}

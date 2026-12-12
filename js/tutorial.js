@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from './storage.js';
 import { closeAuthAccountMenu } from './auth.js';
-import { showToast } from './utils.js';
+import { showToast, log } from './utils.js';
 
 const tutorialSteps = [
     {
@@ -68,7 +68,7 @@ function checkAndStartTutorial() {
     
     if (!user) {
         // 未登入：不顯示教學，但在適當操作時可提示
-        console.log("未登入狀態，跳過自動教學");
+        log("未登入狀態，跳過自動教學");
         return;
     }
 
@@ -79,7 +79,7 @@ function checkAndStartTutorial() {
 }
 
 export function showLoginPrompt() {
-    showToast('請先登入或註冊，即可解鎖更多完整功能！', 4000);
+    showToast('請先登入或註冊，即可解鎖更多完整功能！', 'info', { duration: 4000 });
 }
 
 export function startTutorial() {

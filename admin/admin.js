@@ -3,8 +3,8 @@
 // 完全解耦，不依賴使用者端 script.js / index.html
 // ==========================================
 
-const SUPABASE_URL = "https://rcyqxzerhpdneagmjwjf.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UykY-RJm0HyKtmJkkE9CWg_CDFpwlHJ";
+// Supabase 設定統一由 js/config.js 提供（本檔以 type="module" 載入）
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../js/config.js';
 
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -238,11 +238,10 @@ async function loadUsers() {
     }
 
     tbody.innerHTML = data.map(u => {
-        console.log('User Profile Data:', u); // 除錯用
         return `
         <tr>
             <td><code>${u.id.substring(0, 8)}...</code></td>
-            <td>${u.email || 'N/A'}</td>
+            <td>${escapeHtml(u.email || 'N/A')}</td>
             <td>
                 <select class="form-select form-select-sm user-role-select" data-id="${u.id}">
                     <option value="user" ${u.role === 'user' ? 'selected' : ''}>user</option>
@@ -315,7 +314,7 @@ async function loadRestaurants(searchKeyword = '') {
             <td><strong>${escapeHtml(r.name || r.restaurant_name || '未命名')}</strong></td>
             <td><span class="badge bg-light text-dark border">${escapeHtml(r.category || '未分類')}</span></td>
             <td>${escapeHtml(r.address || '無地址')}</td>
-            <td><span class="text-warning">★</span> ${r.rating || 0}</td>
+            <td><span class="text-warning">★</span> ${escapeHtml(r.rating || 0)}</td>
             <td>
                 <button class="btn btn-sm btn-outline-danger delete-restaurant-btn" data-id="${r.id}">刪除</button>
             </td>
@@ -361,8 +360,8 @@ async function loadGroups() {
         <tr>
             <td><code>${g.id}</code></td>
             <td><strong>${escapeHtml(g.name)}</strong></td>
-            <td><span class="badge bg-${g.visibility === 'public' ? 'success' : 'secondary'}">${g.visibility}</span></td>
-            <td><code>${g.user_id || '系統/公開'}</code></td>
+            <td><span class="badge bg-${g.visibility === 'public' ? 'success' : 'secondary'}">${escapeHtml(g.visibility)}</span></td>
+            <td><code>${escapeHtml(g.user_id || '系統/公開')}</code></td>
             <td>
                 ${!g.is_uncategorized ? `<button class="btn btn-sm btn-danger delete-group-btn" data-id="${g.id}">刪除</button>` : '<span class="text-muted">系統預設</span>'}
             </td>
@@ -400,7 +399,7 @@ async function loadAnnouncements() {
         <tr>
             <td><code>${a.id.substring(0, 8)}...</code></td>
             <td><strong>${escapeHtml(a.title)}</strong></td>
-            <td><span class="badge bg-info">${a.type}</span></td>
+            <td><span class="badge bg-info">${escapeHtml(a.type)}</span></td>
             <td>${a.is_pinned ? '📌 是' : '否'}</td>
             <td>${a.is_published ? '✅ 已發布' : '草稿'}</td>
             <td>

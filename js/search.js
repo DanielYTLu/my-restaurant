@@ -1,158 +1,118 @@
 /* ==================================================
-   Search Functionality
+   搜尋（文字 + 語音）
 ================================================== */
 
-import { renderRestaurants } from './ui.js';
-import { getRestaurants } from './restaurant.js';
+import { renderCurrentView } from './view.js';
+import { debounce } from './utils.js';
 
-// DOM Elements
 const searchInput = document.getElementById("searchInput");
 const clearSearchButton = document.getElementById("clearSearchButton");
 const voiceSearchButton = document.getElementById("voiceSearchButton");
 const voiceSearchStatus = document.getElementById("voiceSearchStatus");
 const voiceSearchStatusText = document.getElementById("voiceSearchStatusText");
 
-// Voice search state
-let speechRecognition = null;
-let isVoiceListening = false;
+const DEFAULT_PLACEHOLDER = "搜尋餐廳、分類或地點...";
 
-// Initialize search functionality
+function performRestaurantSearch() {
+    renderCurrentView();
+    clearSearchButton.hidden = searchInput.value.trim().length === 0;
+}
+
+function showVoiceStatus(text, hideAfter = 0) {
+    voiceSearchStatus.hidden = false;
+    voiceSearchStatusText.textContent = text;
+    if (hideAfter) {
+        setTimeout(() => {
+            voiceSearchStatus.hidden = true;
+            searchInput.placeholder = DEFAULT_PLACEHOLDER;
+        }, hideAfter);
+    }
+}
+
 export function initializeSearch() {
-    // Normal text search
-    searchInput.addEventListener("input", performRestaurantSearch);
+    if (!searchInput) return;
 
-    // Clear search
+    searchInput.addEventListener("input", debounce(performRestaurantSearch, 150));
+
     clearSearchButton.addEventListener("click", () => {
         searchInput.value = "";
         clearSearchButton.hidden = true;
-        renderRestaurants(getRestaurants());
+        renderCurrentView();
         searchInput.focus();
     });
 
-    // Voice search
     initializeVoiceSearch();
 }
 
-// Perform restaurant search
-function performRestaurantSearch() {
-    const keyword = searchInput.value.trim().toLowerCase();
-    const restaurants = getRestaurants();
-
-    const filtered = restaurants.filter(restaurant => {
-        return (
-            (restaurant.name || "").toLowerCase().includes(keyword) ||
-            (restaurant.category || "").toLowerCase().includes(keyword) ||
-            (restaurant.address || "").toLowerCase().includes(keyword) ||
-            (restaurant.description || "").toLowerCase().includes(keyword) ||
-            JSON.stringify(restaurant.hours || "").toLowerCase().includes(keyword)
-        );
-    });
-
-    renderRestaurants(filtered);
-    clearSearchButton.hidden = keyword.length === 0;
-}
-
-// Initialize voice search
 function initializeVoiceSearch() {
-    if (voiceSearchStatus) {
-        voiceSearchStatus.style.display = "none";
-    }
+    voiceSearchStatus.hidden = true;
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    if (SpeechRecognition) {
-        speechRecognition = new SpeechRecognition();
-        speechRecognition.lang = "zh-TW";
-        speechRecognition.continuous = false;
-        speechRecognition.interimResults = true;
-        speechRecognition.maxAlternatives = 1;
-
-        // Start button
-        voiceSearchButton.addEventListener("click", () => {
-            if (isVoiceListening) {
-                speechRecognition.stop();
-                return;
-            }
-
-            try {
-                speechRecognition.start();
-            } catch (error) {
-                console.warn("語音辨識啟動失敗：", error);
-            }
-        });
-
-        // Listening start
-        speechRecognition.addEventListener("start", () => {
-            isVoiceListening = true;
-            voiceSearchButton.classList.add("listening");
-            voiceSearchButton.setAttribute("aria-label", "停止語音搜尋");
-            voiceSearchStatus.style.display = "flex";
-            voiceSearchStatusText.textContent = "正在聆聽…";
-            searchInput.placeholder = "請說出餐廳名稱、分類或地點…";
-        });
-
-        // Result
-        speechRecognition.addEventListener("result", event => {
-            let transcript = "";
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                transcript += event.results[i][0].transcript;
-            }
-            transcript = transcript.trim();
-
-            if (!transcript) {
-                return;
-            }
-
-            searchInput.value = transcript;
-            performRestaurantSearch();
-        });
-
-        // End
-        speechRecognition.addEventListener("end", () => {
-            isVoiceListening = false;
-            voiceSearchButton.classList.remove("listening");
-            voiceSearchButton.setAttribute("aria-label", "語音搜尋");
-            voiceSearchStatus.style.display = "none";
-            searchInput.placeholder = "搜尋餐廳、分類或地點...";
-        });
-
-        // Error
-        speechRecognition.addEventListener("error", event => {
-            console.warn("語音辨識錯誤：", event.error);
-            isVoiceListening = false;
-            voiceSearchButton.classList.remove("listening");
-            voiceSearchStatus.style.display = "flex";
-
-            switch (event.error) {
-                case "not-allowed":
-                    voiceSearchStatusText.textContent = "請允許麥克風權限";
-                    break;
-                case "no-speech":
-                    voiceSearchStatusText.textContent = "沒有聽到聲音，請再試一次";
-                    break;
-                case "audio-capture":
-                    voiceSearchStatusText.textContent = "無法使用麥克風";
-                    break;
-                case "network":
-                    voiceSearchStatusText.textContent = "語音辨識需要網路連線";
-                    break;
-                default:
-                    voiceSearchStatusText.textContent = "語音辨識失敗，請再試一次";
-            }
-
-            setTimeout(() => {
-                voiceSearchStatus.style.display = "none";
-                searchInput.placeholder = "搜尋餐廳、分類或地點...";
-            }, 2200);
-        });
-    } else {
-        // Browser not supported
-        voiceSearchButton.addEventListener("click", () => {
-            voiceSearchStatus.style.display = "flex";
-            voiceSearchStatusText.textContent = "目前的瀏覽器不支援語音搜尋";
-            setTimeout(() => {
-                voiceSearchStatus.style.display = "none";
-            }, 2500);
-        });
+    if (!SpeechRecognition) {
+        voiceSearchButton.addEventListener("click", () => showVoiceStatus("目前的瀏覽器不支援語音搜尋", 2500));
+        return;
     }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "zh-TW";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    let isListening = false;
+
+    voiceSearchButton.addEventListener("click", () => {
+        if (isListening) {
+            recognition.stop();
+            return;
+        }
+        try {
+            recognition.start();
+        } catch (error) {
+            console.warn("語音辨識啟動失敗：", error);
+        }
+    });
+
+    recognition.addEventListener("start", () => {
+        isListening = true;
+        voiceSearchButton.classList.add("listening");
+        voiceSearchButton.setAttribute("aria-label", "停止語音搜尋");
+        showVoiceStatus("正在聆聽…");
+        searchInput.placeholder = "請說出餐廳名稱、分類或地點…";
+    });
+
+    recognition.addEventListener("result", event => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+        }
+        transcript = transcript.trim();
+        if (!transcript) return;
+
+        searchInput.value = transcript;
+        performRestaurantSearch();
+    });
+
+    recognition.addEventListener("end", () => {
+        isListening = false;
+        voiceSearchButton.classList.remove("listening");
+        voiceSearchButton.setAttribute("aria-label", "語音搜尋");
+        if (voiceSearchStatusText.textContent === "正在聆聽…") voiceSearchStatus.hidden = true;
+        searchInput.placeholder = DEFAULT_PLACEHOLDER;
+    });
+
+    const ERROR_MESSAGES = {
+        "not-allowed": "請允許麥克風權限",
+        "no-speech": "沒有聽到聲音，請再試一次",
+        "audio-capture": "無法使用麥克風",
+        "network": "語音辨識需要網路連線"
+    };
+
+    recognition.addEventListener("error", event => {
+        console.warn("語音辨識錯誤：", event.error);
+        isListening = false;
+        voiceSearchButton.classList.remove("listening");
+        showVoiceStatus(ERROR_MESSAGES[event.error] || "語音辨識失敗，請再試一次", 2200);
+    });
 }

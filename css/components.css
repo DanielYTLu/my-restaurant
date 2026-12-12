@@ -247,19 +247,6 @@ button:active,
    Toast Message System
    ================================================== */
 
-.toast-container {
-    position: fixed;
-    bottom: 24px;
-    left: 24px;
-    right: 24px;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    pointer-events: none;
-}
-
 .toast {
     background: rgba(32, 32, 32, 0.9);
     color: white;
