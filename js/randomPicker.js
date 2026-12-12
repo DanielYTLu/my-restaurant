@@ -2,9 +2,7 @@
    Random Picker Module (高質感抽籤與開獎動效)
 ================================================== */
 
-import { getRestaurants, setRandomPickerResultId } from './restaurant.js';
-import { getGroupFilteredRestaurants } from './group.js';
-import { renderRestaurants } from './ui.js';
+import { getVisibleRestaurants } from './view.js';
 import { showToast } from './utils.js';
 
 // 美食隨機圖標
@@ -12,6 +10,7 @@ const FOOD_ICONS = ["🍜", "🍣", "🍱", "🍔", "🍕", "🥩", "🍲", "�
 
 // 輕量級高性能 Confetti 彩帶紙屑特效
 function triggerConfetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const canvas = document.createElement("canvas");
     canvas.id = "confettiCanvas";
     canvas.style.position = "fixed";
@@ -126,11 +125,11 @@ export function initializeRandomPicker() {
     randomPickerButton.addEventListener("click", async () => {
         if (isRunning) return;
 
-        const restaurants = getRestaurants();
-        const availableRestaurants = getGroupFilteredRestaurants(restaurants);
+        // 從畫面上目前看得到的餐廳抽（尊重分類、搜尋與收藏篩選）
+        const availableRestaurants = getVisibleRestaurants();
 
         if (availableRestaurants.length === 0) {
-            showToast("目前群組沒有餐廳可以抽籤");
+            showToast("目前畫面上沒有餐廳可以抽籤", "info");
             return;
         }
 
@@ -195,11 +194,6 @@ export function initializeRandomPicker() {
         // 定格停留 450ms 讓使用者看清結果
         await new Promise(resolve => setTimeout(resolve, 450));
 
-        // 重新渲染確認該群組的卡片
-        setRandomPickerResultId(String(selectedRestaurant.id));
-        renderRestaurants(availableRestaurants);
-        setRandomPickerResultId(null);
-
         // 關閉抽籤遮罩
         if (overlay) {
             overlay.classList.remove("show");
@@ -233,7 +227,7 @@ export function initializeRandomPicker() {
 
             selectedCard.classList.add("random-picker-selected");
 
-            showToast(`🎉 命運決定！今天就去吃「${selectedRestaurant.name}」！`);
+            showToast(`🎉 命運決定！今天就去吃「${selectedRestaurant.name}」！`, "success");
 
             // 3.5 秒後優雅退場
             setTimeout(() => {
@@ -241,7 +235,7 @@ export function initializeRandomPicker() {
                 badge.remove();
             }, 3500);
         } else {
-            showToast(`🎉 今天就決定吃：${selectedRestaurant.name}！`);
+            showToast(`🎉 今天就決定吃：${selectedRestaurant.name}！`, "success");
         }
     });
 }

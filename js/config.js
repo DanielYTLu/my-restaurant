@@ -1,27 +1,47 @@
 /* ==================================================
-   Application Configuration
+   Application Configuration（唯一的設定來源）
+   admin/admin.js 與 supabase-test.html 也從這裡讀取
 ================================================== */
 
 // Supabase Configuration
-const SUPABASE_URL = "https://rcyqxzerhpdneagmjwjf.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UykY-RJm0HyKtmJkkE9CWg_CDFpwlHJ";
+export const SUPABASE_URL = "https://rcyqxzerhpdneagmjwjf.supabase.co";
+export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UykY-RJm0HyKtmJkkE9CWg_CDFpwlHJ";
+export const SUPABASE_IMAGE_BUCKET = "restaurant-images";
 
 // Storage Keys
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
     RESTAURANTS: "restaurants",
     RESTAURANT_GROUPS: "restaurantGroups",
     CURRENT_GROUP: "currentGroupId",
     DISPLAY_SETTINGS: "displaySettings",
+    FAVORITES: "favorites",
+    SYNC_QUEUE: "syncQueue",
     THEME: "theme",
     LAST_VIEWED_ANNOUNCEMENTS: "lastViewedAnnouncements",
     ANNOUNCEMENTS_CACHE: "announcementsCache"
 };
 
 // Group Configuration
-const UNCATEGORIZED_GROUP_NAME = "未分類";
+export const UNCATEGORIZED_GROUP_NAME = "未分類";
+// 未登入 / 尚未取得雲端群組時使用的前端虛擬「未分類」群組
+export const VIRTUAL_UNCATEGORIZED_ID = "uncategorized-default";
+
+// 前端路由（單層路徑，例如 /login）
+export const AUTH_ROUTES = ["login", "register", "forgot-password", "resend-verification", "reset-password"];
+
+// App 所在的基礎路徑：支援部署在網域根目錄或子路徑（例如 GitHub Pages 的 /my-restaurant/）
+export const APP_BASE = (() => {
+    const parts = window.location.pathname.split("/");
+    const last = parts[parts.length - 1];
+    if (AUTH_ROUTES.includes(last) || last === "index.html") {
+        parts[parts.length - 1] = "";
+    }
+    const base = parts.join("/");
+    return base.endsWith("/") ? base : `${base}/`;
+})();
 
 // Week Days Configuration
-const WEEK_DAYS = [
+export const WEEK_DAYS = [
     { key: "monday", label: "一" },
     { key: "tuesday", label: "二" },
     { key: "wednesday", label: "三" },
@@ -31,8 +51,23 @@ const WEEK_DAYS = [
     { key: "sunday", label: "日" }
 ];
 
+// 營業時間快速選取日期
+export const HOURS_DAY_PRESETS = [
+    { label: "每天", days: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] },
+    { label: "平日", days: ["monday", "tuesday", "wednesday", "thursday", "friday"] },
+    { label: "週末", days: ["saturday", "sunday"] }
+];
+
+// 營業時間快速套用時段
+export const HOURS_TIME_PRESETS = [
+    { label: "早餐 06:00–11:00", start: "06:00", end: "11:00" },
+    { label: "午晚 11:00–21:00", start: "11:00", end: "21:00" },
+    { label: "全天 10:00–22:00", start: "10:00", end: "22:00" },
+    { label: "宵夜 18:00–02:00", start: "18:00", end: "02:00" }
+];
+
 // Display Settings Defaults
-const DISPLAY_SETTINGS_DEFAULTS = {
+export const DISPLAY_SETTINGS_DEFAULTS = {
     fontSize: "medium",
     viewMode: "card",
     customOrder: {},
@@ -40,7 +75,7 @@ const DISPLAY_SETTINGS_DEFAULTS = {
 };
 
 // All Categories Configuration
-const ALL_CATEGORIES = [
+export const ALL_CATEGORIES = [
     { name: "早餐", icon: "🍳" },
     { name: "午餐", icon: "🍱" },
     { name: "晚餐", icon: "🍽️" },
@@ -69,27 +104,13 @@ const ALL_CATEGORIES = [
 ];
 
 // Image Processing Configuration
-const IMAGE_CONFIG = {
+export const IMAGE_CONFIG = {
     MAX_SIZE: 1600,
     QUALITY: 0.82
 };
 
 // Font Size Options
-const FONT_SIZE_OPTIONS = ["extra-small", "small", "medium", "large", "extra-large"];
+export const FONT_SIZE_OPTIONS = ["extra-small", "small", "medium", "large", "extra-large"];
 
 // Theme Options
-const THEME_OPTIONS = ["light", "dark", "system"];
-
-// Export configuration
-export {
-    SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY,
-    STORAGE_KEYS,
-    UNCATEGORIZED_GROUP_NAME,
-    WEEK_DAYS,
-    DISPLAY_SETTINGS_DEFAULTS,
-    ALL_CATEGORIES,
-    IMAGE_CONFIG,
-    FONT_SIZE_OPTIONS,
-    THEME_OPTIONS
-};
+export const THEME_OPTIONS = ["light", "dark", "system"];

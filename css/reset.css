@@ -63,3 +63,8 @@ img {
 }
 
 
+
+/* 讓 hidden 屬性永遠生效（避免被元件的 display 規則蓋掉） */
+[hidden] {
+    display: none !important;
+}

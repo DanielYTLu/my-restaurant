@@ -5,6 +5,18 @@ module.exports = async (req, res) => {
   let { url } = req.query;
   if (!url) return res.status(400).json({ error: 'URL is required' });
 
+  // 只允許 Google Maps 網址，避免此 API 被拿來代理請求任意網站 (SSRF)
+  const ALLOWED_HOSTS = ['maps.app.goo.gl', 'goo.gl', 'maps.google.com', 'www.google.com', 'google.com', 'www.google.com.tw', 'google.com.tw'];
+  try {
+    const parsed = new URL(String(url).match(/https?:\/\/\S+/)?.[0] || url);
+    if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.includes(parsed.hostname)) {
+      return res.status(400).json({ error: 'Only Google Maps URLs are allowed' });
+    }
+    url = parsed.toString();
+  } catch {
+    return res.status(400).json({ error: 'Invalid URL' });
+  }
+
   try {
     // 轉換策略：如果網址含有 place/，則嘗試從中提取名稱並轉換為 search/ 格式
     if (url.includes('/place/')) {

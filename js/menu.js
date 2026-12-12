@@ -2,34 +2,38 @@
    Menu Viewer System
 ================================================== */
 
-import { escapeHtml } from './utils.js';
+import { escapeHtml, showToast } from './utils.js';
 
 // Open menu viewer
 export function openMenuViewer(restaurant) {
     const menuImages = (restaurant.menuImages || []).filter(Boolean);
 
     if (menuImages.length === 0) {
-        alert("這間餐廳目前還沒有菜單圖片。");
+        showToast("這間餐廳目前還沒有菜單圖片", "info");
         return;
     }
 
+    const name = escapeHtml(restaurant.name || "");
     const menuOverlay = document.createElement("div");
     menuOverlay.className = "menu-viewer";
+    menuOverlay.setAttribute("role", "dialog");
+    menuOverlay.setAttribute("aria-modal", "true");
+    menuOverlay.setAttribute("aria-label", `${restaurant.name || ""} 菜單`);
 
     menuOverlay.innerHTML = `
         <div class="menu-viewer-header">
             <div>
                 <p class="eyebrow">MENU</p>
-                <h2>${restaurant.name}</h2>
+                <h2>${name}</h2>
             </div>
-            <button class="menu-close">×</button>
+            <button type="button" class="menu-close" aria-label="關閉">×</button>
         </div>
         <div class="menu-main-viewer">
-            <button class="menu-nav menu-prev">‹</button>
+            <button type="button" class="menu-nav menu-prev" aria-label="上一張">‹</button>
             <div class="menu-image-stage">
-                <img class="menu-main-image" src="${menuImages[0]}" alt="${restaurant.name} 菜單 1">
+                <img class="menu-main-image" src="${escapeHtml(menuImages[0])}" alt="${name} 菜單 1">
             </div>
-            <button class="menu-nav menu-next">›</button>
+            <button type="button" class="menu-nav menu-next" aria-label="下一張">›</button>
         </div>
         <div class="menu-page-counter">
             <span class="current-page">1</span>
@@ -38,8 +42,8 @@ export function openMenuViewer(restaurant) {
         </div>
         <div class="menu-thumbnails">
             ${menuImages.map((image, index) => `
-                <button class="menu-thumbnail ${index === 0 ? "active" : ""}" data-index="${index}">
-                    <img src="${image}" alt="菜單第 ${index + 1} 頁">
+                <button type="button" class="menu-thumbnail ${index === 0 ? "active" : ""}" data-index="${index}" aria-label="第 ${index + 1} 頁">
+                    <img src="${escapeHtml(image)}" alt="">
                 </button>
             `).join("")}
         </div>
@@ -115,19 +119,23 @@ export function openMenuViewer(restaurant) {
         openFullscreenMenuImage(menuImages, currentIndex, restaurant.name);
     });
 
-    // Close handlers
-    menuOverlay.querySelector(".menu-close").addEventListener("click", () => {
+    // Close handlers（關閉時一併移除鍵盤監聽，避免殘留）
+    function closeViewer() {
         menuOverlay.remove();
-    });
+        document.removeEventListener("keydown", keyboardHandler);
+    }
+
+    menuOverlay.querySelector(".menu-close").addEventListener("click", closeViewer);
 
     menuOverlay.addEventListener("click", event => {
         if (event.target === menuOverlay) {
-            menuOverlay.remove();
+            closeViewer();
         }
     });
 
-    // Keyboard support
+    // Keyboard support（全螢幕開啟時交給全螢幕處理）
     function keyboardHandler(event) {
+        if (document.querySelector(".menu-fullscreen")) return;
         if (event.key === "ArrowLeft") {
             updateMenu(currentIndex - 1);
         }
@@ -135,13 +143,13 @@ export function openMenuViewer(restaurant) {
             updateMenu(currentIndex + 1);
         }
         if (event.key === "Escape") {
-            menuOverlay.remove();
-            document.removeEventListener("keydown", keyboardHandler);
+            closeViewer();
         }
     }
 
     document.addEventListener("keydown", keyboardHandler);
     updateMenu(0);
+    menuOverlay.querySelector(".menu-close").focus();
 }
 
 // Open fullscreen menu image with zoom functionality
@@ -169,12 +177,12 @@ function openFullscreenMenuImage(images, startIndex, restaurantName) {
     fullscreen.className = "menu-fullscreen";
 
     fullscreen.innerHTML = `
-        <button class="fullscreen-close" aria-label="關閉">×</button>
-        <button class="fullscreen-prev" aria-label="上一張">‹</button>
+        <button type="button" class="fullscreen-close" aria-label="關閉">×</button>
+        <button type="button" class="fullscreen-prev" aria-label="上一張">‹</button>
         <div class="fullscreen-image-wrapper">
-            <img class="fullscreen-image" src="${images[currentIndex]}" alt="${restaurantName} 菜單">
+            <img class="fullscreen-image" src="${escapeHtml(images[currentIndex])}" alt="${escapeHtml(restaurantName)} 菜單">
         </div>
-        <button class="fullscreen-next" aria-label="下一張">›</button>
+        <button type="button" class="fullscreen-next" aria-label="下一張">›</button>
         <div class="fullscreen-counter">${currentIndex + 1} / ${images.length}</div>
         <div class="zoom-indicator">100%</div>
     `;
@@ -281,13 +289,16 @@ function openFullscreenMenuImage(images, startIndex, restaurantName) {
         updateFullscreen(currentIndex + 1);
     });
 
-    fullscreen.querySelector(".fullscreen-close").addEventListener("click", () => {
+    function closeFullscreen() {
         fullscreen.remove();
-    });
+        document.removeEventListener("keydown", keyboardHandler);
+    }
+
+    fullscreen.querySelector(".fullscreen-close").addEventListener("click", closeFullscreen);
 
     fullscreen.addEventListener("click", event => {
         if (event.target === fullscreen) {
-            fullscreen.remove();
+            closeFullscreen();
         }
     });
 
@@ -412,8 +423,7 @@ function openFullscreenMenuImage(images, startIndex, restaurantName) {
     // Keyboard support
     function keyboardHandler(event) {
         if (event.key === "Escape") {
-            fullscreen.remove();
-            document.removeEventListener("keydown", keyboardHandler);
+            closeFullscreen();
             return;
         }
         if (event.key === "ArrowLeft" && scale <= 1) {

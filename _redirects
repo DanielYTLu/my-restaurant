@@ -1,0 +1,6 @@
+# Netlify / Cloudflare Pages：登入相關路由交給 index.html 處理
+/login                 /index.html  200
+/register              /index.html  200
+/forgot-password       /index.html  200
+/resend-verification   /index.html  200
+/reset-password        /index.html  200

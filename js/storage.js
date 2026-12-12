@@ -1,125 +1,115 @@
-import { supabaseClient } from './supabase.js';
-import { STORAGE_KEYS, DISPLAY_SETTINGS_DEFAULTS } from './config.js';
-import { handleStorageError } from './utils.js';
+/* ==================================================
+   本機儲存（依使用者分開命名空間）
+   - 餐廳資料、同步佇列：IndexedDB
+   - 群組、收藏、顯示設定、主題：localStorage（資料量小）
+================================================== */
 
-// Global state for current user
+import { supabaseClient } from './supabase.js';
+import { STORAGE_KEYS, DISPLAY_SETTINGS_DEFAULTS, FONT_SIZE_OPTIONS, VIRTUAL_UNCATEGORIZED_ID } from './config.js';
+import { handleStorageError, debounce } from './utils.js';
+import { idbGet, idbSet } from './db.js';
+
 let currentUser = null;
 
-// Set current user for storage namespacing
 export function setCurrentUser(user) {
     currentUser = user;
 }
 
-// Get current user for storage namespacing
 export function getCurrentUser() {
     return currentUser;
 }
 
-// Get storage namespace based on current user
-function getStorageNamespace() {
+export function getStorageNamespace() {
     return currentUser?.id || "guest";
 }
 
-// Get user-specific storage keys
-function getRestaurantsStorageKey() {
-    return `${STORAGE_KEYS.RESTAURANTS}_${getStorageNamespace()}`;
-}
+const keyFor = base => `${base}_${getStorageNamespace()}`;
 
-function getRestaurantGroupsStorageKey() {
-    return `${STORAGE_KEYS.RESTAURANT_GROUPS}_${getStorageNamespace()}`;
-}
+// ---------- 餐廳（IndexedDB） ----------
 
-function getCurrentGroupStorageKey() {
-    return `${STORAGE_KEYS.CURRENT_GROUP}_${getStorageNamespace()}`;
-}
-
-function getDisplaySettingsStorageKey() {
-    return `${STORAGE_KEYS.DISPLAY_SETTINGS}_${getStorageNamespace()}`;
-}
-
-// Legacy storage migration
-function migrateLegacyGuestStorage() {
-    // Skip migration if not in guest mode to avoid QuotaExceededError
-    // We use fallback mechanism in loadRestaurantsFromLocal instead
-    return;
-
-    if (currentUser !== null) return;
-
-    const pairs = [
-        { oldKey: STORAGE_KEYS.RESTAURANTS, newKey: getRestaurantsStorageKey() },
-        { oldKey: STORAGE_KEYS.RESTAURANT_GROUPS, newKey: getRestaurantGroupsStorageKey() },
-        { oldKey: STORAGE_KEYS.CURRENT_GROUP, newKey: getCurrentGroupStorageKey() }
-    ];
-
-    pairs.forEach(({ oldKey, newKey }) => {
-        try {
-            if (localStorage.getItem(newKey) !== null) {
-                return;
-            }
-            const oldVal = localStorage.getItem(oldKey);
-            if (oldVal !== null) {
-                localStorage.setItem(newKey, oldVal);
-            }
-        } catch (e) {
-            if (e?.name === "QuotaExceededError" || (e && e.code === 22)) {
-                console.warn(`⚠️ Legacy migration skipped due to LocalStorage quota (${oldKey} -> ${newKey}):`, e);
-            } else {
-                console.error(`❌ Migration error for ${oldKey} -> ${newKey}:`, e);
-            }
-        }
-    });
-}
-
-// Cleanup legacy storage
-function cleanupLegacyStorage() {
-    const legacyKey = STORAGE_KEYS.RESTAURANTS;
-    const currentKey = getRestaurantsStorageKey();
-
-    // Only clear legacy key if new key has data and they're different
-    if (currentKey !== legacyKey && localStorage.getItem(currentKey) && localStorage.getItem(legacyKey)) {
-        try {
-            console.log("🧹 發現 Legacy LocalStorage，執行清除：", legacyKey);
-            localStorage.removeItem(legacyKey);
-        } catch (e) {
-            console.error("❌ 清除 Legacy LocalStorage 失敗：", e);
-        }
-    }
-}
-
-// Restaurant storage operations
-export function saveRestaurantsLocal(restaurants) {
+export async function saveRestaurantsLocal(restaurants) {
     try {
-        localStorage.setItem(getRestaurantsStorageKey(), JSON.stringify(restaurants));
+        await idbSet(keyFor(STORAGE_KEYS.RESTAURANTS), restaurants);
     } catch (error) {
         handleStorageError(error, "儲存餐廳資料");
     }
 }
 
-export function loadRestaurantsFromLocal() {
-    try {
-        const storageKey = getRestaurantsStorageKey();
-        let rawData = localStorage.getItem(storageKey);
+export async function loadRestaurantsFromLocal() {
+    const key = keyFor(STORAGE_KEYS.RESTAURANTS);
 
-        // Guest fallback mechanism
-        if (storageKey === "restaurants_guest" && (rawData === null || rawData === "[]")) {
-            const oldData = localStorage.getItem(STORAGE_KEYS.RESTAURANTS);
-            if (oldData) {
-                rawData = oldData;
-            }
+    try {
+        const saved = await idbGet(key);
+        if (Array.isArray(saved)) return saved;
+    } catch (error) {
+        console.warn("⚠️ 讀取 IndexedDB 餐廳資料失敗：", error);
+    }
+
+    // 舊版把餐廳存在 localStorage：搬到 IndexedDB 後刪除，釋放空間
+    try {
+        let raw = localStorage.getItem(key);
+        let legacyKey = key;
+        if (raw === null && getStorageNamespace() === "guest") {
+            raw = localStorage.getItem(STORAGE_KEYS.RESTAURANTS);
+            legacyKey = STORAGE_KEYS.RESTAURANTS;
         }
 
-        const savedRestaurants = JSON.parse(rawData || "[]");
-        return Array.isArray(savedRestaurants) ? savedRestaurants : [];
+        const parsed = JSON.parse(raw || "[]");
+        const restaurants = Array.isArray(parsed) ? parsed : [];
+        if (raw !== null) {
+            await saveRestaurantsLocal(restaurants);
+            localStorage.removeItem(legacyKey);
+        }
+        return restaurants;
     } catch {
         return [];
     }
 }
 
-// Group storage operations
+// ---------- 同步佇列（IndexedDB） ----------
+
+export async function loadSyncQueue() {
+    try {
+        const queue = await idbGet(keyFor(STORAGE_KEYS.SYNC_QUEUE));
+        return Array.isArray(queue) ? queue : [];
+    } catch {
+        return [];
+    }
+}
+
+export async function saveSyncQueue(queue) {
+    try {
+        await idbSet(keyFor(STORAGE_KEYS.SYNC_QUEUE), queue);
+    } catch (error) {
+        handleStorageError(error, "儲存待同步資料");
+    }
+}
+
+// ---------- 收藏（每位使用者各自一份） ----------
+
+export function loadFavoritesLocal() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(keyFor(STORAGE_KEYS.FAVORITES)) || "[]");
+        return new Set(Array.isArray(saved) ? saved.map(String) : []);
+    } catch {
+        return new Set();
+    }
+}
+
+export function saveFavoritesLocal(favoriteIds) {
+    try {
+        localStorage.setItem(keyFor(STORAGE_KEYS.FAVORITES), JSON.stringify([...favoriteIds]));
+    } catch (error) {
+        handleStorageError(error, "儲存收藏");
+    }
+}
+
+// ---------- 群組 ----------
+
 export function saveGroupsLocal(groups, currentGroupId) {
     try {
-        localStorage.setItem(getRestaurantGroupsStorageKey(), JSON.stringify(groups));
-        localStorage.setItem(getCurrentGroupStorageKey(), currentGroupId || "");
+        localStorage.setItem(keyFor(STORAGE_KEYS.RESTAURANT_GROUPS), JSON.stringify(groups));
+        localStorage.setItem(keyFor(STORAGE_KEYS.CURRENT_GROUP), currentGroupId || "");
     } catch (error) {
         handleStorageError(error, "儲存群組資料");
     }
@@ -127,7 +117,7 @@ export function saveGroupsLocal(groups, currentGroupId) {
 
 export function loadGroupsFromLocal() {
     try {
-        const saved = JSON.parse(localStorage.getItem(getRestaurantGroupsStorageKey()) || "[]");
+        const saved = JSON.parse(localStorage.getItem(keyFor(STORAGE_KEYS.RESTAURANT_GROUPS)) || "[]");
         const groups = Array.isArray(saved)
             ? saved
                 .filter(group => group && group.id && group.name)
@@ -137,92 +127,105 @@ export function loadGroupsFromLocal() {
                     visibility: group.visibility || "private",
                     invite_code: group.invite_code || null,
                     user_id: group.user_id || null,
-                    created_at: group.created_at || null
+                    created_at: group.created_at || null,
+                    is_uncategorized: group.is_uncategorized === true || group.id === VIRTUAL_UNCATEGORIZED_ID
                 }))
             : [];
 
-        const currentGroupId = localStorage.getItem(getCurrentGroupStorageKey()) || null;
+        const currentGroupId = localStorage.getItem(keyFor(STORAGE_KEYS.CURRENT_GROUP)) || null;
         return { groups, currentGroupId };
     } catch {
         return { groups: [], currentGroupId: null };
     }
 }
 
-// Display settings storage operations
-export async function loadDisplaySettings() {
-    try {
-        let saved = null;
-        const user = getCurrentUser();
+// ---------- 顯示設定 ----------
 
-        // 1. Try loading from Supabase if logged in
-        if (user) {
-            const { data, error } = await supabaseClient
-                .from('user_profiles')
-                .select('display_settings')
-                .eq('id', user.id)
-                .single();
-            
-            if (!error && data?.display_settings) {
-                saved = data.display_settings;
-                localStorage.setItem(getDisplaySettingsStorageKey(), JSON.stringify(saved));
-            }
-        }
-
-        // 2. Fallback to localStorage if not loaded from Supabase
-        if (!saved) {
-            const raw = localStorage.getItem(getDisplaySettingsStorageKey());
-            if (raw) saved = JSON.parse(raw);
-        }
-
-        // Handle customOrder with per-group ordering
-        let customOrder = {};
-
-        if (Array.isArray(saved?.customOrder)) {
-            customOrder = { __legacy__: saved.customOrder.map(String) };
-        } else if (saved?.customOrder && typeof saved.customOrder === "object") {
-            Object.entries(saved.customOrder).forEach(([groupId, ids]) => {
-                if (Array.isArray(ids)) {
-                    customOrder[groupId] = ids.map(String);
-                }
-            });
-        }
-
-        return {
-            fontSize: ["extra-small", "small", "medium", "large", "extra-large"].includes(saved?.fontSize)
-                ? saved.fontSize
-                : DISPLAY_SETTINGS_DEFAULTS.fontSize,
-            viewMode: saved?.viewMode === "list" ? "list" : "card",
-            customOrder,
-            visibleCategories: Array.isArray(saved?.visibleCategories)
-                ? saved.visibleCategories
-                : [...DISPLAY_SETTINGS_DEFAULTS.visibleCategories]
-        };
-    } catch {
-        return { ...DISPLAY_SETTINGS_DEFAULTS };
+function normalizeDisplaySettings(saved) {
+    const customOrder = {};
+    if (saved?.customOrder && typeof saved.customOrder === "object" && !Array.isArray(saved.customOrder)) {
+        Object.entries(saved.customOrder).forEach(([groupId, ids]) => {
+            if (Array.isArray(ids)) customOrder[groupId] = ids.map(String);
+        });
     }
+
+    return {
+        fontSize: FONT_SIZE_OPTIONS.includes(saved?.fontSize) ? saved.fontSize : DISPLAY_SETTINGS_DEFAULTS.fontSize,
+        viewMode: saved?.viewMode === "list" ? "list" : "card",
+        customOrder,
+        visibleCategories: Array.isArray(saved?.visibleCategories)
+            ? saved.visibleCategories.map(String)
+            : [...DISPLAY_SETTINGS_DEFAULTS.visibleCategories]
+    };
 }
 
-export async function saveDisplaySettings(settings) {
-    try {
-        localStorage.setItem(getDisplaySettingsStorageKey(), JSON.stringify(settings));
+export async function loadDisplaySettings({ fromCloud = true } = {}) {
+    let saved = null;
 
-        const user = getCurrentUser();
-        if (user) {
-            const { error } = await supabaseClient
-                .from('user_profiles')
-                .update({ display_settings: settings })
-                .eq('id', user.id);
-            
-            if (error) {
-                console.error("❌ 無法同步顯示設置至 Supabase：", error);
+    if (currentUser && fromCloud) {
+        try {
+            const { data, error } = await supabaseClient
+                .from("user_profiles")
+                .select("display_settings")
+                .eq("id", currentUser.id)
+                .maybeSingle();
+
+            if (!error && data?.display_settings && Object.keys(data.display_settings).length > 0) {
+                saved = data.display_settings;
+                localStorage.setItem(keyFor(STORAGE_KEYS.DISPLAY_SETTINGS), JSON.stringify(saved));
             }
+        } catch (error) {
+            console.warn("⚠️ 無法從雲端讀取顯示設定：", error);
+        }
+    }
+
+    if (!saved) {
+        try {
+            saved = JSON.parse(localStorage.getItem(keyFor(STORAGE_KEYS.DISPLAY_SETTINGS)) || "null");
+        } catch {
+            saved = null;
+        }
+    }
+
+    return normalizeDisplaySettings(saved);
+}
+
+// 雲端同步：短時間內多次調整只送一次；資料列不存在時改為新增
+const syncDisplaySettingsToCloud = debounce(async (userId, settings) => {
+    try {
+        const { data, error } = await supabaseClient
+            .from("user_profiles")
+            .update({ display_settings: settings })
+            .eq("id", userId)
+            .select("id");
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            const { error: insertError } = await supabaseClient
+                .from("user_profiles")
+                .insert({ id: userId, email: currentUser?.email || null, display_settings: settings });
+            if (insertError) throw insertError;
         }
     } catch (error) {
-        handleStorageError(error, "儲存顯示設置");
+        console.warn("⚠️ 顯示設定未能同步到雲端（已存在本機）：", error);
+    }
+}, 600);
+
+export function saveDisplaySettings(settings) {
+    try {
+        localStorage.setItem(keyFor(STORAGE_KEYS.DISPLAY_SETTINGS), JSON.stringify(settings));
+    } catch (error) {
+        handleStorageError(error, "儲存顯示設定");
+    }
+
+    if (currentUser) {
+        syncDisplaySettingsToCloud(currentUser.id, settings);
     }
 }
 
-// Theme storage operations
+// ---------- 主題（不分使用者） ----------
+
 export function loadTheme() {
     return localStorage.getItem(STORAGE_KEYS.THEME) || "system";
 }
@@ -231,7 +234,8 @@ export function saveTheme(theme) {
     localStorage.setItem(STORAGE_KEYS.THEME, theme);
 }
 
-// Announcements storage operations
+// ---------- 公告 ----------
+
 export function loadAnnouncementsData() {
     try {
         const cached = JSON.parse(localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS_CACHE));
@@ -254,10 +258,3 @@ export function saveAnnouncementsData(announcements, lastViewed) {
         handleStorageError(error, "儲存公告資料");
     }
 }
-
-// Export utility functions
-export {
-    migrateLegacyGuestStorage,
-    cleanupLegacyStorage,
-    getStorageNamespace
-};

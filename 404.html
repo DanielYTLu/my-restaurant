@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>食光</title>
+    <script>
+        // 靜態主機（例如 GitHub Pages）沒有 SPA 路由：把 /login 這類深層網址
+        // 轉成 ?p=/login 交回首頁，index.html 會再還原成原本的網址。
+        (() => {
+            const routes = ["login", "register", "forgot-password", "resend-verification", "reset-password"];
+            const path = location.pathname;
+            const route = path.split("/").filter(Boolean).pop() || "";
+            if (!routes.includes(route)) return;
+
+            const base = path.slice(0, path.length - route.length);
+            const params = new URLSearchParams(location.search);
+            params.set("p", path);
+            location.replace(`${base}?${params.toString()}${location.hash}`);
+        })();
+    </script>
+</head>
+<body>
+    <p>找不到這個頁面。<a href="./">回到食光首頁</a></p>
+</body>
+</html>
